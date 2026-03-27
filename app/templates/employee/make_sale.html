@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}Record New Sale{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="h3 mb-0 text-gray-800">Record New Sale</h2>
+        <a href="{{ url_for('employee.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+    </div>
+
+    <div class="row">
+        <!-- LEFT COLUMN: Sale Form -->
+        <div class="col-lg-8 mb-4">
+            <div class="card shadow-sm border-left-primary">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Sale Details</h6>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('employee.add_sale') }}">
+                        {{ form.hidden_tag() }}
+
+                        <div class="mb-3">
+                            <label for="product" class="form-label fw-bold">Select Product</label>
+                            <select class="form-select form-select-lg" id="product" name="product_id" required>
+                                <option value="">-- Choose Product --</option>
+                                {% for product in products %}
+                                    <option value="{{ product.id }}" 
+                                        data-price="{{ product.selling_price }}" 
+                                        data-stock="{{ product.quantity_in_stock }}"
+                                        data-name="{{ product.name }}"
+                                        {% if selected_product_id and selected_product_id|string == product.id|string %} 
+                                            selected 
+                                        {% endif %}>
+                                        {{ product.name }} ({{ product.sku }}) - Stock: {{ product.quantity_in_stock }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="quantity" class="form-label fw-bold">Quantity</label>
+                                <input type="number" class="form-control form-control-lg" id="quantity" name="quantity" min="1" value="1" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="selling_price" class="form-label fw-bold">Selling Price (UGX)</label>
+                                <input type="number" step="0.01" class="form-control form-control-lg" id="selling_price" name="selling_price" required>
+                            </div>
+                        </div>
+
+                        <div class="d-grid mt-4">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="fas fa-shopping-cart me-2"></i> Complete Sale
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Product Info Sidebar -->
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow-sm sticky-top" style="top: 20px; z-index: 1000;">
+                <div class="card-header bg-dark text-white py-3">
+                    <h6 class="m-0 font-weight-bold"><i class="fas fa-info-circle me-2"></i>Product Info</h6>
+                </div>
+                <div class="card-body text-center">
+                    <!-- Default State (No product selected) -->
+                    <div id="product-info-placeholder">
+                        <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
+                        <p class="text-muted">Select a product from the dropdown to view details.</p>
+                    </div>
+
+                    <!-- Active State (Product selected) - Hidden by default -->
+                    <div id="product-info-details" style="display: none;">
+                        <h4 id="info-name" class="mb-3 text-primary"></h4>
+                        <hr>
+                        <div class="row text-start mb-3">
+                            <div class="col-6">
+                                <small class="text-muted text-uppercase">Default Price</small>
+                                <h5 id="info-price" class="text-success mb-0"></h5>
+                            </div>
+                            <div class="col-6">
+                                <small class="text-muted text-uppercase">In Stock</small>
+                                <h5 id="info-stock" class="text-dark mb-0"></h5>
+                            </div>
+                        </div>
+                        <hr>
+                        <p class="text-muted small mb-0">Verify details before completing the sale.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const productSelect = document.getElementById('product');
+        const quantityInput = document.getElementById('quantity');
+        const priceInput = document.getElementById('selling_price');
+        
+        // Sidebar Elements
+        const placeholder = document.getElementById('product-info-placeholder');
+        const details = document.getElementById('product-info-details');
+        const infoName = document.getElementById('info-name');
+        const infoPrice = document.getElementById('info-price');
+        const infoStock = document.getElementById('info-stock');
+
+        function updateProductInfo() {
+            const selectedOption = productSelect.options[productSelect.selectedIndex];
+            const productId = selectedOption.value;
+
+            if (productId) {
+                // Extract data from the selected option
+                const name = selectedOption.getAttribute('data-name');
+                const price = selectedOption.getAttribute('data-price');
+                const stock = selectedOption.getAttribute('data-stock');
+
+                // Update Sidebar
+                infoName.textContent = name;
+                infoPrice.textContent = 'UGX ' + parseFloat(price).toLocaleString('en-US', {minimumFractionDigits: 2});
+                infoStock.textContent = stock + ' units';
+
+                // Toggle Visibility
+                placeholder.style.display = 'none';
+                details.style.display = 'block';
+
+                // Auto-fill selling price if empty
+                if (!priceInput.value) {
+                    priceInput.value = price;
+                }
+
+                // Set max quantity
+                quantityInput.max = stock;
+
+            } else {
+                // Reset Sidebar
+                placeholder.style.display = 'block';
+                details.style.display = 'none';
+                priceInput.value = '';
+            }
+        }
+
+        // Listen for dropdown changes
+        productSelect.addEventListener('change', updateProductInfo);
+
+        // Run once on load in case a product is pre-selected from search
+        updateProductInfo();
+    });
+</script>
+{% endblock %}

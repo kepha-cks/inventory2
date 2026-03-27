@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+
+{% block title %}Record Sale - CKS Business Management System{% endblock %}
+
+{% block styles %}
+<style>
+    .sale-container {
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+    
+    .card {
+        border: none;
+        border-radius: 15px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    }
+
+    .card-header {
+        background: transparent;
+        border-bottom: 1px solid #f0f0f0;
+        padding: 1.5rem;
+    }
+
+    .form-control, .form-select {
+        border-radius: 10px;
+        padding: 12px 15px;
+        height: auto;
+        font-size: 1rem;
+    }
+
+    .form-control:focus, .form-select:focus {
+        box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15);
+    }
+
+    .product-info-card {
+        background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+        border-left: 5px solid var(--primary-color, #0d6efd);
+    }
+
+    .price-display {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #198754; /* Green for money */
+    }
+
+    .total-display {
+        background-color: #f8f9fa;
+        border-radius: 12px;
+        padding: 20px;
+        text-align: center;
+        margin-top: 20px;
+        border: 1px dashed #ced4da;
+    }
+
+    .total-label {
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #6c757d;
+    }
+
+    .total-amount {
+        font-size: 2.5rem;
+        font-weight: bold;
+        color: #0d6efd;
+    }
+
+    .btn-success {
+        padding: 12px 30px;
+        font-size: 1.1rem;
+        border-radius: 10px;
+    }
+
+    /* Sticky sidebar on larger screens */
+    @media (min-width: 992px) {
+        .sticky-sidebar {
+            position: sticky;
+            top: 20px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid sale-container py-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-1">Record New Sale</h1>
+            <p class="text-muted mb-0">Complete the transaction details below</p>
+        </div>
+        <a href="{{ url_for('employee.dashboard') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Dashboard
+        </a>
+    </div>
+    
+    <div class="row">
+        <!-- Left Column: Form -->
+        <div class="col-lg-7 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-file-invoice-dollar me-2 text-primary"></i>Sale Information
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <form method="POST" id="saleForm">
+                        {{ form.hidden_tag() }}
+                        
+                        <!-- Product Selection -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">
+                                <i class="fas fa-box me-1"></i>Select Product
+                            </label>
+                            {{ form.product_id(class="form-select form-select-lg") }}
+                            {% if form.product_id.errors %}
+                                <div class="text-danger mt-2 small">
+                                    {% for error in form.product_id.errors %}{{ error }}{% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="row">
+                            <!-- Quantity -->
+                            <div class="col-md-6 mb-4">
+                                <label class="form-label fw-bold">
+                                    <i class="fas fa-cubes me-1"></i>Quantity
+                                </label>
+                                <input type="number" class="form-control" id="quantity" name="quantity" value="1" min="1" required>
+                            </div>
+                            
+                            <!-- Custom Selling Price -->
+                            <div class="col-md-6 mb-4">
+                                <label class="form-label fw-bold">
+                                    <i class="fas fa-tag me-1"></i>Selling Price (UGX)
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text">UGX</span>
+                                    <input type="number" class="form-control" id="selling_price" name="selling_price" step="0.01" min="0" required placeholder="0.00">
+                                </div>
+                                <small class="text-muted">Adjust price if a discount was agreed</small>
+                            </div>
+                        </div>
+
+                        <!-- Dynamic Total Preview -->
+                        <div class="total-display">
+                            <div class="total-label">Transaction Total</div>
+                            <div class="total-amount" id="totalAmount">UGX 0.00</div>
+                        </div>
+                        
+                        <div class="d-grid gap-2 mt-4">
+                            <button type="submit" class="btn btn-success btn-lg">
+                                <i class="fas fa-check-circle me-2"></i>Complete Sale
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Right Column: Product Info Sidebar -->
+        <div class="col-lg-5">
+            <div class="sticky-sidebar">
+                <div class="card product-info-card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-info-circle me-2"></i>Selected Product Details
+                        </h5>
+                    </div>
+                    <div class="card-body" id="productInfo">
+                        <div class="text-center py-5 text-muted">
+                            <i class="fas fa-mouse-pointer fa-3x mb-3"></i>
+                            <p>Select a product from the dropdown to view details and stock availability.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Dynamically generate product data from the backend list passed to the template
+    const productsData = {
+        {% for p in products %}
+            {{ p.id }}: { 
+                name: "{{ p.name }}", 
+                sku: "{{ p.sku }}", 
+                selling_price: {{ p.selling_price }}, 
+                quantity_in_stock: {{ p.quantity_in_stock }} 
+            }{% if not loop.last %},{% endif %}
+        {% endfor %}
+    };
+    
+    const productSelect = document.getElementById('product_id');
+    const quantityInput = document.getElementById('quantity');
+    const priceInput = document.getElementById('selling_price');
+    const totalDisplay = document.getElementById('totalAmount');
+    const productInfoDiv = document.getElementById('productInfo');
+
+    // Function to format currency strictly as UGX
+    function formatCurrency(amount) {
+        return 'UGX ' + parseFloat(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // Calculate Total
+    function calculateTotal() {
+        const qty = parseFloat(quantityInput.value) || 0;
+        const price = parseFloat(priceInput.value) || 0;
+        const total = qty * price;
+        totalDisplay.textContent = formatCurrency(total);
+    }
+
+    // Handle Product Selection Change
+    productSelect.addEventListener('change', function() {
+        const productId = this.value;
+        
+        // Check if product exists in our data dictionary
+        if (productId && productsData[productId]) {
+            const product = productsData[productId];
+            
+            // 1. Update Sidebar Info
+            productInfoDiv.innerHTML = `
+                <div class="mb-3">
+                    <h4 class="text-primary">${product.name}</h4>
+                    <span class="badge bg-secondary">${product.sku}</span>
+                </div>
+                <hr>
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Default Price:</span>
+                    <strong>${formatCurrency(product.selling_price)}</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-3">
+                    <span class="text-muted">Stock Available:</span>
+                    <strong class="text-${product.quantity_in_stock > 5 ? 'success' : 'warning'}">${product.quantity_in_stock} units</strong>
+                </div>
+                <div class="alert alert-info small p-2">
+                    <i class="fas fa-info-circle me-1"></i> Default price pre-filled. Edit if necessary.
+                </div>
+            `;
+
+            // 2. Pre-fill Price Input & Reset Quantity
+            priceInput.value = product.selling_price.toFixed(2);
+            quantityInput.value = 1;
+            quantityInput.max = product.quantity_in_stock; // Prevent selling more than stock
+            
+            calculateTotal();
+        } else {
+            // Reset state if no product is selected
+            productInfoDiv.innerHTML = `
+                <div class="text-center py-5 text-muted">
+                    <i class="fas fa-mouse-pointer fa-3x mb-3"></i>
+                    <p>Select a product to view details.</p>
+                </div>`;
+            priceInput.value = '';
+            totalDisplay.textContent = 'UGX 0.00';
+        }
+    });
+
+    // Live calculation listeners
+    quantityInput.addEventListener('input', calculateTotal);
+    priceInput.addEventListener('input', calculateTotal);
+
+    // Form submission visual feedback
+    document.getElementById('saleForm').addEventListener('submit', function(e) {
+        const submitBtn = this.querySelector('button[type="submit"]');
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+    });
+
+    // Auto-trigger change event if product is pre-selected (e.g., on form error reload)
+    if(productSelect.value) {
+        productSelect.dispatchEvent(new Event('change'));
+    }
+</script>
+{% endblock %}

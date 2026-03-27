@@ -1,0 +1,650 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard - Inventory Management System{% endblock %}
+
+{% block styles %}
+<style>
+    .stat-card {
+        border-radius: 10px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        transition: transform 0.3s ease;
+        margin-bottom: 1.5rem;
+    }
+    
+    .stat-card:hover {
+        transform: translateY(-5px);
+    }
+    
+    .chart-container {
+        position: relative;
+        height: 300px;
+    }
+    
+    .table-responsive {
+        border-radius: 10px;
+        overflow: hidden;
+    }
+    
+    .badge {
+        font-size: 0.75rem;
+    }
+    
+    /* Custom colors for new stat cards */
+    .bg-purple {
+        background-color: #6f42c1 !important;
+    }
+    
+    .bg-teal {
+        background-color: #20c997 !important;
+    }
+    
+    /* Mobile-specific styles */
+    @media (max-width: 767.98px) {
+        .dashboard-header {
+            flex-direction: column;
+            align-items: flex-start !important;
+        }
+        
+        .dashboard-header h1 {
+            margin-bottom: 1rem;
+        }
+        
+        .btn-group {
+            width: 100%;
+            flex-direction: column;
+        }
+        
+        .btn-group .btn {
+            margin-bottom: 0.5rem;
+            border-radius: 0.375rem !important;
+        }
+        
+        .btn-group .btn:last-child {
+            margin-bottom: 0;
+        }
+        
+        /* Horizontal scrolling container for stat cards on mobile only */
+        .stat-cards-container {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 10px;
+            margin-bottom: -10px;
+            width: 100%;
+        }
+        
+        .stat-cards-row {
+            display: flex;
+            width: max-content;
+            gap: 1rem;
+        }
+        
+        .stat-card {
+            min-width: 280px;
+            max-width: 280px;
+        }
+        
+        /* Value container adjustments for mobile */
+        .value-container {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            min-height: 2.5rem;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .value-text {
+            white-space: nowrap;
+            transition: font-size 0.3s ease;
+        }
+        
+        /* Tooltip for full value */
+        .value-tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            z-index: 1000;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        
+        .value-container:hover .value-tooltip {
+            opacity: 1;
+        }
+        
+        .stat-card i {
+            font-size: 1.5rem !important;
+        }
+        
+        .chart-container {
+            height: 250px;
+        }
+        
+        .mobile-scroll {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        .list-group-item {
+            padding: 0.75rem 0.5rem;
+        }
+        
+        .list-group-item h6 {
+            font-size: 0.9rem;
+        }
+        
+        .card-header {
+            padding: 0.75rem 1rem;
+        }
+        
+        .card-body {
+            padding: 1rem;
+        }
+        
+        .table th, .table td {
+            padding: 0.5rem;
+            font-size: 0.85rem;
+        }
+        
+        .btn-sm {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.75rem;
+        }
+    }
+    
+    /* Tablet-specific styles */
+    @media (min-width: 768px) and (max-width: 991.98px) {
+        .chart-container {
+            height: 250px;
+        }
+        
+        .stat-card h4 {
+            font-size: 1.75rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4 dashboard-header">
+        <h1 class="h3">Admin Dashboard</h1>
+        <div class="btn-group" role="group">
+            <a href="{{ url_for('admin.add_product') }}" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>Add Product
+            </a>
+            <a href="{{ url_for('admin.add_stock') }}" class="btn btn-success">
+                <i class="fas fa-plus me-2"></i>Add Stock
+            </a>
+            <a href="{{ url_for('admin.reports') }}" class="btn btn-info">
+                <i class="fas fa-file-pdf me-2"></i>Reports
+            </a>
+        </div>
+    </div>
+    
+    <!-- Statistics Cards -->
+    <!-- Original grid layout for desktop -->
+    <div class="row mb-4 d-none d-md-flex">
+        <div class="col-md-4 mb-4">
+            <div class="card stat-card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4 class="card-title">{{ total_products }}</h4>
+                            <p class="card-text">Total Products</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-box fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4 mb-4">
+            <div class="card stat-card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4 class="card-title">UGX {{ "{:,.2f}".format(total_stock_value) }}</h4>
+                            <p class="card-text">Stock Value</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-dollar-sign fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4 mb-4">
+            <div class="card stat-card bg-info text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4 class="card-title">UGX{{ "{:,.2f}".format(total_sales) }}</h4>
+                            <p class="card-text">Total Sales</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-chart-line fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4 mb-4">
+            <div class="card stat-card bg-purple text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            {# Assumes a 30% profit margin on stock value #}
+                            <h4 class="card-title">UGX{{ "{:,.2f}".format(total_stock_value * 0.30) }}</h4>
+                            <p class="card-text">Potential Profit</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-chart-pie fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4 mb-4">
+            <div class="card stat-card bg-teal text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            {# Assumes a 25% profit margin on total sales #}
+                            <h4 class="card-title">UGX{{ "{:,.2f}".format(total_sales * 0.25) }}</h4>
+                            <p class="card-text">Est. Current Profit</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-wallet fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4 mb-4">
+            <div class="card stat-card bg-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4 class="card-title">{{ low_stock_products }}</h4>
+                            <p class="card-text">Low Stock Items</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-exclamation-triangle fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Horizontal scrolling layout for mobile -->
+    <div class="stat-cards-container d-md-none">
+        <div class="stat-cards-row">
+            <div class="card stat-card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <div class="value-container">
+                                <h4 class="card-title value-text">{{ total_products }}</h4>
+                                <div class="value-tooltip">{{ total_products }}</div>
+                            </div>
+                            <p class="card-text">Total Products</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-box fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card stat-card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <div class="value-container">
+                                <h4 class="card-title value-text">UGX{{ "{:,.2f}".format(total_stock_value) }}</h4>
+                                <div class="value-tooltip">UGX{{ "{:,.2f}".format(total_stock_value) }}</div>
+                            </div>
+                            <p class="card-text">Stock Value</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-dollar-sign fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card stat-card bg-info text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <div class="value-container">
+                                <h4 class="card-title value-text">UGX{{ "{:,.2f}".format(total_sales) }}</h4>
+                                <div class="value-tooltip">UGX{{ "{:,.2f}".format(total_sales) }}</div>
+                            </div>
+                            <p class="card-text">Total Sales</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-chart-line fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card stat-card bg-purple text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            {# Assumes a 30% profit margin on stock value #}
+                            <div class="value-container">
+                                <h4 class="card-title value-text">UGX{{ "{:,.2f}".format(total_stock_value * 0.30) }}</h4>
+                                <div class="value-tooltip">UGX{{ "%.2f"|format(total_stock_value * 0.30) }}</div>
+                            </div>
+                            <p class="card-text">Potential Profit</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-chart-pie fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card stat-card bg-teal text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            {# Assumes a 25% profit margin on total sales #}
+                            <div class="value-container">
+                                <h4 class="card-title value-text">UGX{{ "{:,.2f}".format(total_sales * 0.25) }}</h4>
+                                <div class="value-tooltip">UGX{{ "%.2f"|format(total_sales * 0.25) }}</div>
+                            </div>
+                            <p class="card-text">Est. Current Profit</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-wallet fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card stat-card bg-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <div class="value-container">
+                                <h4 class="card-title value-text">{{ low_stock_products }}</h4>
+                                <div class="value-tooltip">{{ low_stock_products }}</div>
+                            </div>
+                            <p class="card-text">Low Stock Items</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-exclamation-triangle fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Charts and Tables -->
+    <div class="row">
+        <div class="col-md-8 mb-4">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">Sales Chart (Last 7 Days)</h5>
+                    <div class="btn-group btn-group-sm d-md-none" role="group">
+                        <button type="button" class="btn btn-outline-secondary active" data-period="week">Week</button>
+                        <button type="button" class="btn btn-outline-secondary" data-period="month">Month</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="salesChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4 mb-4">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">Best Selling Products</h5>
+                    <a href="{{ url_for('admin.products') }}" class="btn btn-sm btn-outline-primary d-none d-md-block">
+                        View All
+                    </a>
+                </div>
+                <div class="card-body p-0">
+                    {% if best_sellers %}
+                        <div class="list-group list-group-flush mobile-scroll">
+                            {% for product in best_sellers %}
+                                <div class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-1">{{ product.name }}</h6>
+                                        <small class="text-muted">Units sold</small>
+                                    </div>
+                                    <span class="badge bg-primary rounded-pill">{{ product.total_sold }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <div class="card-footer bg-white d-md-none">
+                            <a href="{{ url_for('admin.products') }}" class="btn btn-sm btn-primary w-100">
+                                View All Products
+                            </a>
+                        </div>
+                    {% else %}
+                        <div class="p-3">
+                            <p class="text-muted">No sales data available</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">Low Stock Products</h5>
+                    <a href="{{ url_for('admin.add_stock') }}" class="btn btn-sm btn-success d-none d-md-block">
+                        <i class="fas fa-plus me-1"></i>Add Stock
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if low_stock %}
+                        <div class="table-responsive mobile-scroll">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Product</th>
+                                        <th>SKU</th>
+                                        <th>Stock</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for product in low_stock %}
+                                        <tr class="table-warning">
+                                            <td>{{ product.name }}</td>
+                                            <td>{{ product.sku }}</td>
+                                            <td>{{ product.quantity_in_stock }}</td>
+                                            <td>
+                                                <a href="{{ url_for('admin.add_stock') }}" class="btn btn-sm btn-success">
+                                                    <i class="fas fa-plus"></i> Add Stock
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="card-footer bg-white d-md-none">
+                            <a href="{{ url_for('admin.add_stock') }}" class="btn btn-success w-100">
+                                <i class="fas fa-plus me-1"></i>Add Stock
+                            </a>
+                        </div>
+                    {% else %}
+                        <p class="text-muted">All products have sufficient stock</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6 mb-4">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">Recent Sales Activities</h5>
+                    <a href="{{ url_for('admin.sales') }}" class="btn btn-sm btn-outline-primary d-none d-md-block">
+                        View All
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if recent_activities %}
+                        <div class="table-responsive mobile-scroll">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Product</th>
+                                        <th>Quantity</th>
+                                        <th>Total</th>
+                                        <th>Employee</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for sale in recent_activities %}
+                                        <tr>
+                                            <td>{{ sale.product.name }}</td>
+                                            <td>{{ sale.quantity_sold }}</td>
+                                            <td>UGX{{ "%.2f"|format(sale.total_amount) }}</td>
+                                            <td>{{ sale.employee.username }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="card-footer bg-white d-md-none">
+                            <a href="{{ url_for('admin.sales') }}" class="btn btn-primary w-100">
+                                View All Sales
+                            </a>
+                        </div>
+                    {% else %}
+                        <p class="text-muted">No recent sales activities</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Auto-resize text to fit container (only for mobile)
+    function resizeTextToFit() {
+        // Only run this function on mobile screens
+        if (window.innerWidth >= 768) return;
+        
+        const valueContainers = document.querySelectorAll('.value-container');
+        
+        valueContainers.forEach(container => {
+            const textElement = container.querySelector('.value-text');
+            const containerWidth = container.offsetWidth;
+            let fontSize = 24; // Start with a large font size
+            const minFontSize = 12; // Minimum font size
+            const step = 1; // Font size reduction step
+            
+            // Reset font size
+            textElement.style.fontSize = fontSize + 'px';
+            
+            // Reduce font size until text fits or reaches minimum
+            while (textElement.scrollWidth > containerWidth && fontSize > minFontSize) {
+                fontSize -= step;
+                textElement.style.fontSize = fontSize + 'px';
+            }
+        });
+    }
+    
+    // Sales Chart
+    document.addEventListener('DOMContentLoaded', function() {
+        // Resize text to fit containers (only on mobile)
+        resizeTextToFit();
+        
+        // Re-resize on window resize (only on mobile)
+        window.addEventListener('resize', resizeTextToFit);
+        
+        const ctx = document.getElementById('salesChart').getContext('2d');
+        const salesChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: {{ dates|tojson }},
+                datasets: [{
+                    label: 'Sales Amount',
+                    data: {{ amounts|tojson }},
+                    borderColor: 'rgb(75, 192, 192)',
+                    backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return 'UGX' + value.toLocaleString();
+                            }
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return 'Sales: UGX' + context.parsed.y.toLocaleString();
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Mobile period selector
+        const periodButtons = document.querySelectorAll('[data-period]');
+        
+        periodButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                // Remove active class from all buttons
+                periodButtons.forEach(btn => btn.classList.remove('active'));
+                // Add active class to clicked button
+                this.classList.add('active');
+                
+                // Here you would typically fetch new data based on the selected period
+                // For demo purposes, we're just showing the UI change
+                const period = this.getAttribute('data-period');
+                console.log('Selected period:', period);
+            });
+        });
+    });
+</script>
+{% endblock %}
